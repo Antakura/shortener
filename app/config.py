@@ -10,7 +10,6 @@ class Settings(BaseSettings):
     BASE_URL: str
     DATABASE_NAME: str
     REDIS_URL: str
-    REDIS_PORT: int
     CACHE_TTL_SECONDS: int = Field(default=60)
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="UTF-8")

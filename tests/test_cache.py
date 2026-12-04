@@ -120,12 +120,12 @@ class TestCacheEdgeCases:
 class TestCacheIntegration:
     async def test_redirect_uses_cache_hit_without_db_query(self, client, db_engine):
         created = client.post(
-            "/urls/", json={"full_url": "https://example.com/int"}
+            "/", json={"full_url": "https://example.com/int"}
         ).json()
         short_code = created["short_code"]
         url_id = created["id"]
 
-        response_1 = client.get(f"/url/{short_code}", follow_redirects=False)
+        response_1 = client.get(f"/{short_code}", follow_redirects=False)
         assert response_1.status_code == status.HTTP_302_FOUND
         assert response_1.headers["location"] == "https://example.com/int"
 
@@ -135,7 +135,7 @@ class TestCacheIntegration:
                 session.delete(url_record)
                 session.commit()
 
-        response_2 = client.get(f"/url/{short_code}", follow_redirects=False)
+        response_2 = client.get(f"/{short_code}", follow_redirects=False)
         assert response_2.status_code == status.HTTP_302_FOUND
         assert response_2.headers["location"] == "https://example.com/int"
 
@@ -143,11 +143,11 @@ class TestCacheIntegration:
         self, client, fake_redis: Redis
     ):
         created = client.post(
-            "/urls/", json={"full_url": "https://example.com/keycheck"}
+            "/", json={"full_url": "https://example.com/keycheck"}
         ).json()
         short_code = created["short_code"]
 
-        client.get(f"/url/{short_code}", follow_redirects=False)
+        client.get(f"/{short_code}", follow_redirects=False)
 
         assert await fake_redis.exists(f"url:{short_code}") == 1
 

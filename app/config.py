@@ -1,6 +1,7 @@
 from functools import lru_cache
 
 from hashids import Hashids
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,8 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     BASE_URL: str
     DATABASE_NAME: str
+    REDIS_URL: str
+    CACHE_TTL_SECONDS: int = Field(default=60)
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="UTF-8")
 

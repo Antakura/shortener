@@ -5,8 +5,9 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
-from app.database import get_redis, get_session
+from app.database import RedisDep, get_redis, get_session
 from app.main import app
+from app.services.rate_limiter import RateLimiter, rate_limit
 
 _TEST_ENV = {
     "SECRET_KEY": "test-secret-key",
@@ -59,8 +60,12 @@ def client(db_engine, fake_redis_server):
         finally:
             await client.aclose()
 
+    def override_get_limiter(redis_client: RedisDep):
+        return RateLimiter(redis=redis_client)
+
     app.dependency_overrides[get_session] = override_get_session
     app.dependency_overrides[get_redis] = override_get_redis_client
+    app.dependency_overrides[rate_limit] = override_get_limiter
     try:
         yield TestClient(app)
     finally:

@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from redis.asyncio import from_url
@@ -9,14 +9,20 @@ from app.config import encryptor, get_settings
 from app.database import RedisDep, SessionDep, create_tables
 from app.models import Url, UrlCreate, UrlPublic
 from app.services.cache import get_url, set_url
+from app.services.rate_limiter import RATE_LIMIT_RESPONSE, RateLimiter, rate_limit
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+
     create_tables()
+
     redis_client = from_url(url=get_settings().REDIS_URL, decode_responses=True)
     await redis_client.ping()
     _app.state.redis = redis_client
+
+    _app.state.limiter = RateLimiter(redis=redis_client)
+
     try:
         yield
     finally:
@@ -26,7 +32,15 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-@app.post("/", response_model=UrlPublic, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/",
+    response_model=UrlPublic,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        **RATE_LIMIT_RESPONSE,
+    },
+    dependencies=[Depends(rate_limit)],
+)
 def create_url(url: UrlCreate, session: SessionDep):
     db_url = Url.model_validate(url)
     session.add(db_url)
@@ -39,8 +53,12 @@ def create_url(url: UrlCreate, session: SessionDep):
     "/{short_url}",
     status_code=status.HTTP_302_FOUND,
     responses={
-        status.HTTP_404_NOT_FOUND: {"description": "Invalid short url or URL not found"}
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Invalid short url or URL not found"
+        },
+        **RATE_LIMIT_RESPONSE,
     },
+    dependencies=[Depends(rate_limit)],
 )
 async def fetch_full_url(short_url: str, session: SessionDep, redis: RedisDep):
     decoded = encryptor.decode(short_url)

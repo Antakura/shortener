@@ -10,6 +10,17 @@ from app.config import get_settings
 
 LUA_SCRIPT_PATH = Path(__file__).parent / "lua" / "rate_limiter.lua"
 LUA_SCRIPT_CODE = LUA_SCRIPT_PATH.read_text(encoding="utf-8")
+RATE_LIMIT_RESPONSE = {
+    status.HTTP_429_TOO_MANY_REQUESTS: {
+        "description": "Too many requests",
+        "headers": {
+            "Retry-After": {
+                "description": "Seconds to wait before making a new request",
+                "schema": {"type": "integer"},
+            }
+        },
+    }
+}
 
 
 class RateLimiter:
